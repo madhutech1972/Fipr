@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IDEA Quiz App - Interactive Spelling & Knowledge Challenge</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f7ff',
+                            100: '#e0effe',
+                            500: '#2563eb',
+                            600: '#1d4ed8',
+                            700: '#1e40af',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f8fafc;
+        }
+
+        /* Subtle grid background for modern white theme */
+        .bg-grid-pattern {
+            background-size: 32px 32px;
+            background-image: 
+                linear-gradient(to right, rgba(226, 232, 240, 0.4) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(226, 232, 240, 0.4) 1px, transparent 1px);
+        }
+
+        .tile-bounce {
+            transition: transform 0.15s cubic-Bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .tile-bounce:active {
+            transform: scale(0.92);
+        }
+
+        .pulse-audio {
+            animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.4); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 14px rgba(37, 99, 235, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+        }
+
+        /* Confetti canvas overlay */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-800 flex flex-col bg-grid-pattern antialiased">
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Header Navbar -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="showScreen('screen-welcome')">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+                    <i class="fa-solid fa-lightbulb text-xl"></i>
+                </div>
+                <div>
+                    <span class="text-xl font-extrabold tracking-tight bg-gradient-to-r from-blue-600 to-indigo-700 bg-clip-text text-transparent">
+                        I.D.E.A. Quiz
+                    </span>
+                    <span class="text-xs block font-semibold text-slate-400 -mt-1">Spelling & Concept Master</span>
+                </div>
+            </div>
+
+            <!-- Quiz Stats Header Bar -->
+            <div id="header-stats" class="hidden flex items-center space-x-4 bg-slate-50 border border-slate-200/80 px-4 py-1.5 rounded-full">
+                <div class="flex items-center space-x-1.5 text-amber-500 font-bold text-sm" title="Current Streak">
+                    <i class="fa-solid fa-fire text-amber-500 animate-pulse"></i>
+                    <span id="stat-streak">0</span>
+                </div>
+                <div class="h-4 w-[1px] bg-slate-300"></div>
+                <div class="flex items-center space-x-1.5 text-blue-600 font-bold text-sm" title="Score">
+                    <i class="fa-solid fa-star text-amber-400"></i>
+                    <span id="stat-score">0</span>
+                </div>
+            </div>
+
+            <button id="btn-sound" onclick="toggleSound()" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors" title="Toggle Sound">
+                <i id="sound-icon" class="fa-solid fa-volume-high"></i>
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-4xl w-full mx-auto p-4 sm:p-6 flex flex-col justify-center">
+
+        <!-- SCREEN 1: WELCOME / CATEGORY SELECTION -->
+        <section id="screen-welcome" class="space-y-6 my-auto py-6">
+            <div class="text-center space-y-3 max-w-lg mx-auto">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200/60">
+                    <i class="fa-solid fa-sparkles text-blue-500"></i> Minimal White Edition
+                </span>
+                <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+                    Master the Spelling of <span class="text-blue-600 underline decoration-blue-200 decoration-wavy">IDEA</span> & Words!
+                </h1>
+                <p class="text-slate-600 text-sm sm:text-base leading-relaxed">
+                    Test your vocabulary, listen to pronunciations, unscramble letters, and explore innovation concepts in a crisp, distraction-free environment.
+                </p>
+            </div>
+
+            <!-- Quiz Category Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto pt-2">
+                <!-- Card 1: Spelling Bee -->
+                <button onclick="startQuiz('spelling')" class="group bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-blue-400 transition-all text-left flex flex-col justify-between h-48 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-24 h-24 bg-blue-50 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110"></div>
+                    <div class="relative z-10">
+                        <div class="w-12 h-12 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center text-xl mb-3 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                            <i class="fa-solid fa-spell-check"></i>
+                        </div>
+                        <h3 class="font-bold text-slate-800 text-lg group-hover:text-blue-600 transition-colors">Spelling Bee</h3>
+                        <p class="text-slate-500 text-xs mt-1">Listen to spoken words like <strong class="text-slate-700">I-D-E-A</strong> and type the exact spelling.</p>
+                    </div>
+                    <div class="relative z-10 flex items-center text-xs font-bold text-blue-600 group-hover:translate-x-1 transition-transform">
+                        Start Challenge <i class="fa-solid fa-arrow-right ml-1"></i>
+                    </div>
+                </button>
+
+                <!-- Card 2: Letter Unscramble -->
+                <button onclick="startQuiz('unscramble')" class="group bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-indigo-400 transition-all text-left flex flex-col justify-between h-48 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-24 h-24 bg-indigo-50 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110"></div>
+                    <div class="relative z-10">
+                        <div class="w-12 h-12 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-xl mb-3 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                            <i class="fa-solid fa-cubes-stacked"></i>
+                        </div>
+                        <h3 class="font-bold text-slate-800 text-lg group-hover:text-indigo-600 transition-colors">Word Unscramble</h3>
+                        <p class="text-slate-500 text-xs mt-1">Rearrange interactive letter blocks (e.g. D-E-I-A) into correct words.</p>
+                    </div>
+                    <div class="relative z-10 flex items-center text-xs font-bold text-indigo-600 group-hover:translate-x-1 transition-transform">
+                        Play Unscramble <i class="fa-solid fa-arrow-right ml-1"></i>
+                    </div>
+                </button>
+
+                <!-- Card 3: Innovation Trivia -->
+                <button onclick="startQuiz('trivia')" class="group bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-emerald-400 transition-all text-left flex flex-col justify-between h-48 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-24 h-24 bg-emerald-50 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110"></div>
+                    <div class="relative z-10">
+                        <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-xl mb-3 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                            <i class="fa-solid fa-brain"></i>
+                        </div>
+                        <h3 class="font-bold text-slate-800 text-lg group-hover:text-emerald-600 transition-colors">Idea & Knowledge</h3>
+                        <p class="text-slate-500 text-xs mt-1">Multiple choice questions testing spelling rules, definitions & logic.</p>
+                    </div>
+                    <div class="relative z-10 flex items-center text-xs font-bold text-emerald-600 group-hover:translate-x-1 transition-transform">
+                        Take Trivia <i class="fa-solid fa-arrow-right ml-1"></i>
+                    </div>
+                </button>
+            </div>
+
+            <!-- Quick Word Focus Box -->
+            <div class="max-w-md mx-auto bg-white border border-slate-200 rounded-xl p-4 shadow-xs text-center">
+                <p class="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-1">Target Word Showcase</p>
+                <div class="flex justify-center items-center gap-2">
+                    <span class="w-10 h-10 rounded-lg bg-blue-600 text-white text-xl font-black flex items-center justify-center shadow-md">I</span>
+                    <span class="w-10 h-10 rounded-lg bg-blue-600 text-white text-xl font-black flex items-center justify-center shadow-md">D</span>
+                    <span class="w-10 h-10 rounded-lg bg-blue-600 text-white text-xl font-black flex items-center justify-center shadow-md">E</span>
+                    <span class="w-10 h-10 rounded-lg bg-blue-600 text-white text-xl font-black flex items-center justify-center shadow-md">A</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-2">/ aɪˈdɪə / — <span class="italic">"A thought, plan, or concept formed by mental effort."</span></p>
+            </div>
+        </section>
+
+        <!-- SCREEN 2: ACTIVE QUIZ PLAY -->
+        <section id="screen-quiz" class="hidden max-w-2xl mx-auto w-full space-y-4">
+            
+            <!-- Question Progress & Timer Top Bar -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+                <div class="flex items-center justify-between text-xs font-bold text-slate-500">
+                    <span id="quiz-category-label" class="uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-1 rounded-md">Spelling Bee</span>
+                    <span id="quiz-progress-text">Question 1 of 10</span>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                    <div id="progress-bar" class="bg-gradient-to-r from-blue-500 to-indigo-600 h-2.5 rounded-full transition-all duration-300" style="width: 10%"></div>
+                </div>
+
+                <!-- Timer Bar -->
+                <div class="flex items-center justify-between text-xs text-slate-400">
+                    <span class="flex items-center gap-1"><i class="fa-regular fa-clock"></i> Time Left</span>
+                    <span id="timer-text" class="font-mono font-bold text-slate-700">15s</span>
+                </div>
+            </div>
+
+            <!-- Question Card Container -->
+            <div class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200/80 shadow-md min-h-[320px] flex flex-col justify-between relative">
+                
+                <!-- Dynamic Content Render Target -->
+                <div id="question-content" class="space-y-6">
+                    <!-- Populated dynamically via JS -->
+                </div>
+
+                <!-- Feedback Banner (Hidden by default) -->
+                <div id="feedback-banner" class="hidden mt-6 p-4 rounded-xl flex items-start gap-3 transition-all">
+                    <div id="feedback-icon" class="text-xl mt-0.5"></div>
+                    <div class="flex-1">
+                        <h4 id="feedback-title" class="font-bold text-sm"></h4>
+                        <p id="feedback-message" class="text-xs mt-0.5 opacity-90"></p>
+                    </div>
+                </div>
+
+                <!-- Action Footer -->
+                <div class="mt-8 pt-4 border-t border-slate-100 flex items-center justify-between">
+                    <button id="btn-hint" onclick="useHint()" class="text-xs font-semibold text-amber-600 hover:text-amber-700 bg-amber-50 hover:bg-amber-100 px-3.5 py-2 rounded-xl transition-colors flex items-center gap-1.5">
+                        <i class="fa-solid fa-lightbulb"></i> <span id="hint-text">Get Hint (-5 pts)</span>
+                    </button>
+
+                    <button id="btn-next" onclick="submitOrNext()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl text-sm shadow-md shadow-blue-500/20 transition-all flex items-center gap-2">
+                        <span>Check Answer</span>
+                        <i class="fa-solid fa-chevron-right text-xs"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- SCREEN 3: QUIZ RESULTS -->
+        <section id="screen-results" class="hidden max-w-lg mx-auto w-full my-auto py-6 space-y-6 text-center">
+            <div class="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-xl space-y-6 relative overflow-hidden">
+                <div class="absolute top-0 left-0 right-0 h-3 bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500"></div>
+
+                <div class="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto text-blue-600 text-3xl shadow-inner border border-blue-100">
+                    <i id="results-badge-icon" class="fa-solid fa-trophy text-amber-500"></i>
+                </div>
+
+                <div class="space-y-2">
+                    <h2 class="text-2xl font-extrabold text-slate-800">Quiz Completed!</h2>
+                    <p id="results-headline" class="text-slate-500 text-sm">Great job mastering the spellings and concepts!</p>
+                </div>
+
+                <!-- Score Big Metric -->
+                <div class="bg-slate-50 border border-slate-100 rounded-2xl p-4 flex justify-around items-center">
+                    <div>
+                        <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">Final Score</span>
+                        <span id="res-score" class="text-3xl font-black text-blue-600">0</span>
+                    </div>
+                    <div class="h-8 w-[1px] bg-slate-200"></div>
+                    <div>
+                        <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">Accuracy</span>
+                        <span id="res-accuracy" class="text-3xl font-black text-emerald-600">0%</span>
+                    </div>
+                    <div class="h-8 w-[1px] bg-slate-200"></div>
+                    <div>
+                        <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">Best Streak</span>
+                        <span id="res-streak" class="text-3xl font-black text-amber-500">0</span>
+                    </div>
+                </div>
+
+                <!-- Performance Breakdown list -->
+                <div class="text-left space-y-2 max-h-48 overflow-y-auto pr-1 text-xs" id="results-breakdown">
+                    <!-- Dynamic review items inserted here -->
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex gap-3 pt-2">
+                    <button onclick="showScreen('screen-welcome')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 px-4 rounded-xl text-sm transition-colors flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-house"></i> Home
+                    </button>
+                    <button onclick="retryCurrentQuiz()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl text-sm shadow-md shadow-blue-500/20 transition-all flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-rotate-right"></i> Try Again
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Simple Footer -->
+    <footer class="py-4 text-center text-xs text-slate-400 border-t border-slate-200/60 bg-white/50">
+        <p>IDEA Spelling Quiz Application &bull; Designed with Pure White Theme Aesthetics</p>
+    </footer>
+
+    <!-- Toast Notification Overlay -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-2xl flex items-center space-x-2">
+        <i id="toast-icon" class="fa-solid fa-info-circle text-blue-400"></i>
+        <span id="toast-message">Notification</span>
+    </div>
+
+    <script>
+        /* Quiz Data Sets */
+        const QUESTION_BANK = {
+            spelling: [
+                {
+                    word: "IDEA",
+                    phonetic: "aɪˈdɪə",
+                    sentence: "An _____ is a concept or thought formed in the mind.",
+                    hint: "Starts with I and ends with A. Contains 4 letters."
+                },
+                {
+                    word: "CREATIVITY",
+                    phonetic: "kriːeɪˈtɪvɪti",
+                    sentence: "Solving complex problems requires imagination and _____.",
+                    hint: "The ability to produce original and unusual ideas."
+                },
+                {
+                    word: "INNOVATION",
+                    phonetic: "ɪnəˈveɪʃn",
+                    sentence: "Technological _____ drives modern progress.",
+                    hint: "The introduction of something new or a new method."
+                },
+                {
+                    word: "GENIUS",
+                    phonetic: "ˈdʒiːniəs",
+                    sentence: "Edison said _____ is 1% inspiration and 99% perspiration.",
+                    hint: "Exceptional intellectual or creative power."
+                },
+                {
+                    word: "KNOWLEDGE",
+                    phonetic: "ˈnɒlɪdʒ",
+                    sentence: "Reading books expands your general _____.",
+                    hint: "Begins with a silent 'K'."
+                },
+                {
+                    word: "PHILOSOPHY",
+                    phonetic: "fəˈlɒsəfi",
+                    sentence: "Socrates was a famous thinker in ancient Greek _____.",
+                    hint: "Starts with 'PH' instead of 'F'."
+                }
+            ],
+            unscramble: [
+                {
+                    target: "IDEA",
+                    scrambled: ["D", "E", "I", "A"],
+                    hint: "A mental thought or impression."
+                },
+                {
+                    target: "BRAIN",
+                    scrambled: ["R", "A", "I", "N", "B"],
+                    hint: "The organ responsible for ideas."
+                },
+                {
+                    target: "VISION",
+                    scrambled: ["S", "I", "O", "N", "V", "I"],
+                    hint: "Ability to think about or plan the future with wisdom."
+                },
+                {
+                    target: "THOUGHT",
+                    scrambled: ["U", "G", "H", "T", "T", "O", "H"],
+                    hint: "An idea or opinion produced by thinking."
+                },
+                {
+                    target: "SMART",
+                    scrambled: ["M", "A", "R", "T", "S"],
+                    hint: "Having or showing quick intelligence."
+                }
+            ],
+            trivia: [
+                {
+                    question: "Which of the following is the CORRECT spelling of the word meaning 'a concept or mental thought'?",
+                    options: ["Idia", "Idea", "Eidea", "Ideah"],
+                    correct: 1,
+                    explanation: "The word is spelled I-D-E-A, derived from the Greek 'ideā' meaning form or pattern."
+                },
+                {
+                    question: "What is the plural form of the word 'IDEA'?",
+                    options: ["Ideaes", "Ideas", "Ideass", "Ideae"],
+                    correct: 1,
+                    explanation: "Simply add an 's' to form the regular plural 'Ideas'."
+                },
+                {
+                    question: "In the acronym I.D.E.A. used in product design, what does 'I' usually stand for?",
+                    options: ["Illusion", "Identify", "Identify / Ideate", "International"],
+                    correct: 2,
+                    explanation: "In design thinking frameworks, 'I' typically stands for Ideate or Identify."
+                },
+                {
+                    question: "Which suffix is added to 'IDEA' to form the adjective meaning 'existing only as an idea'?",
+                    options: ["-al (Ideal)", "-ic (Ideic)", "-ive (Ideative)", "-ous (Ideous)"],
+                    correct: 0,
+                    explanation: "Adding '-al' gives 'Ideal' (or 'Idealistic')."
+                },
+                {
+                    question: "Which vowel comes immediately after 'D' in the spelling of 'IDEA'?",
+                    options: ["A", "I", "E", "O"],
+                    correct: 2,
+                    explanation: "The letters in sequence are I - D - E - A."
+                }
+            ]
+        };
+
+        // App State
+        let currentMode = 'spelling'; // spelling | unscramble | trivia
+        let currentQuestions = [];
+        let currentIndex = 0;
+        let score = 0;
+        let streak = 0;
+        let bestStreak = 0;
+        let timerInterval = null;
+        let timeLeft = 15;
+        let userAnswersLog = [];
+        let isAnswerChecked = false;
+        let soundEnabled = true;
+
+        // Tile Unscramble temporary selection state
+        let currentUnscrambleSelection = [];
+
+        // Web Speech API Synthesis
+        const synth = window.speechSynthesis;
+
+        function speakWord(text) {
+            if (!soundEnabled || !('speechSynthesis' in window)) return;
+            synth.cancel(); // Cancel active speech
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.rate = 0.85; // Slightly slower for clarity
+            utterance.pitch = 1.0;
+            synth.speak(utterance);
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            if (soundEnabled) {
+                icon.className = 'fa-solid fa-volume-high';
+                showToast('Sound enabled', 'fa-volume-high');
+            } else {
+                icon.className = 'fa-solid fa-volume-xmark';
+                showToast('Sound muted', 'fa-volume-xmark');
+            }
+        }
+
+        /* Screen Navigator */
+        function showScreen(screenId) {
+            document.getElementById('screen-welcome').classList.add('hidden');
+            document.getElementById('screen-quiz').classList.add('hidden');
+            document.getElementById('screen-results').classList.add('hidden');
+
+            document.getElementById(screenId).classList.remove('hidden');
+
+            const headerStats = document.getElementById('header-stats');
+            if (screenId === 'screen-quiz') {
+                headerStats.classList.remove('hidden');
+            } else if (screenId === 'screen-welcome') {
+                headerStats.classList.add('hidden');
+            }
+        }
+
+        /* Start Quiz Session */
+        function startQuiz(mode) {
+            currentMode = mode;
+            currentIndex = 0;
+            score = 0;
+            streak = 0;
+            bestStreak = 0;
+            userAnswersLog = [];
+            
+            // Clone and shuffle question list
+            currentQuestions = [...QUESTION_BANK[mode]].sort(() => Math.random() - 0.5);
+
+            document.getElementById('stat-score').innerText = score;
+            document.getElementById('stat-streak').innerText = streak;
+
+            const categoryLabels = {
+                spelling: "Spelling Bee",
+                unscramble: "Word Unscramble",
+                trivia: "Idea Trivia"
+            };
+            document.getElementById('quiz-category-label').innerText = categoryLabels[mode];
+
+            showScreen('screen-quiz');
+            loadQuestion();
+        }
+
+        function retryCurrentQuiz() {
+            startQuiz(currentMode);
+        }
+
+        function loadQuestion() {
+            isAnswerChecked = false;
+            clearInterval(timerInterval);
+            timeLeft = 15;
+
+            const q = currentQuestions[currentIndex];
+            const contentArea = document.getElementById('question-content');
+            const feedbackBanner = document.getElementById('feedback-banner');
+            feedbackBanner.classList.add('hidden');
+
+            // Reset Next button state
+            const nextBtn = document.getElementById('btn-next');
+            nextBtn.querySelector('span').innerText = 'Check Answer';
+            nextBtn.disabled = false;
+            nextBtn.className = "bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl text-sm shadow-md shadow-blue-500/20 transition-all flex items-center gap-2";
+
+            // Update progress headers
+            document.getElementById('quiz-progress-text').innerText = `Question ${currentIndex + 1} of ${currentQuestions.length}`;
+            const pct = ((currentIndex + 1) / currentQuestions.length) * 100;
+            document.getElementById('progress-bar').style.width = `${pct}%`;
+
+            // Reset hint button
+            const hintBtn = document.getElementById('btn-hint');
+            hintBtn.disabled = false;
+            document.getElementById('hint-text').innerText = "Get Hint (-5 pts)";
+
+            // Mode-specific render logic
+            if (currentMode === 'spelling') {
+                renderSpellingQuestion(q, contentArea);
+            } else if (currentMode === 'unscramble') {
+                renderUnscrambleQuestion(q, contentArea);
+            } else if (currentMode === 'trivia') {
+                renderTriviaQuestion(q, contentArea);
+            }
+
+            startTimer();
+        }
+
+        /* Render Mode 1: Spelling Bee */
+        function renderSpellingQuestion(q, container) {
+            container.innerHTML = `
+                <div class="text-center space-y-4">
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-widest">Listen & Type the Spelling</p>
+
+                    <!-- Pronunciation Audio Button -->
+                    <button onclick="speakWord('${q.word}')" class="mx-auto w-20 h-20 rounded-2xl bg-blue-50 border-2 border-blue-200 text-blue-600 flex flex-col items-center justify-center gap-1 hover:bg-blue-100 transition-all pulse-audio shadow-sm">
+                        <i class="fa-solid fa-volume-high text-2xl"></i>
+                        <span class="text-[10px] font-bold uppercase tracking-wider">Listen</span>
+                    </button>
+                    <p class="text-xs text-slate-400 font-mono">Phonetic: / ${q.phonetic} /</p>
+
+                    <!-- Context Sentence -->
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80 text-sm text-slate-700 italic">
+                        "${q.sentence.replace('_____', '______')}"
+                    </div>
+
+                    <!-- Input Box -->
+                    <div class="max-w-xs mx-auto pt-2">
+                        <input type="text" id="spelling-input" placeholder="Type answer here..." 
+                            class="w-full text-center text-xl font-bold uppercase tracking-widest px-4 py-3 rounded-xl border-2 border-slate-300 focus:border-blue-600 focus:outline-none transition-all bg-white"
+                            autocomplete="off" autoFocus />
+                    </div>
+                </div>
+            `;
+
+            // Auto-speak word on load after short delay
+            setTimeout(() => speakWord(q.word), 400);
+
+            // Trigger submit on enter key
+            setTimeout(() => {
+                const input = document.getElementById('spelling-input');
+                if (input) {
+                    input.focus();
+                    input.addEventListener('keyup', (e) => {
+                        if (e.key === 'Enter') submitOrNext();
+                    });
+                }
+            }, 100);
+        }
+
+        /* Render Mode 2: Unscramble */
+        function renderUnscrambleQuestion(q, container) {
+            currentUnscrambleSelection = [];
+
+            container.innerHTML = `
+                <div class="text-center space-y-6">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-1">Word Unscramble</p>
+                        <h3 class="text-lg font-bold text-slate-800">Tap tiles to assemble the correct word</h3>
+                    </div>
+
+                    <!-- Target Built Slots -->
+                    <div id="unscramble-slots" class="flex justify-center items-center gap-2 min-h-[56px] p-2 bg-slate-50 rounded-2xl border border-dashed border-slate-300">
+                        <!-- Selected tiles rendered here -->
+                        <span class="text-xs text-slate-400 italic">Tap letters below to spell</span>
+                    </div>
+
+                    <!-- Scrambled Available Letter Badges -->
+                    <div id="unscramble-available" class="flex flex-wrap justify-center items-center gap-2 pt-2">
+                        ${q.scrambled.map((char, index) => `
+                            <button onclick="pickUnscrambleLetter(${index}, '${char}')" id="tile-${index}" class="tile-bounce w-12 h-12 rounded-xl bg-white border-2 border-slate-200 text-slate-800 font-extrabold text-xl shadow-md hover:border-indigo-500 hover:text-indigo-600 flex items-center justify-center transition-all">
+                                ${char}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function pickUnscrambleLetter(index, char) {
+            if (isAnswerChecked) return;
+            const btn = document.getElementById(`tile-${index}`);
+            if (btn.disabled) return;
+
+            btn.disabled = true;
+            btn.classList.add('opacity-30', 'scale-90');
+
+            currentUnscrambleSelection.push({ index, char });
+            updateUnscrambleDisplay();
+        }
+
+        function removeUnscrambleLetter(arrayPos) {
+            if (isAnswerChecked) return;
+            const removed = currentUnscrambleSelection.splice(arrayPos, 1)[0];
+            const btn = document.getElementById(`tile-${removed.index}`);
+            if (btn) {
+                btn.disabled = false;
+                btn.classList.remove('opacity-30', 'scale-90');
+            }
+            updateUnscrambleDisplay();
+        }
+
+        function updateUnscrambleDisplay() {
+            const slotsContainer = document.getElementById('unscramble-slots');
+            if (currentUnscrambleSelection.length === 0) {
+                slotsContainer.innerHTML = `<span class="text-xs text-slate-400 italic">Tap letters below to spell</span>`;
+                return;
+            }
+
+            slotsContainer.innerHTML = currentUnscrambleSelection.map((item, idx) => `
+                <button onclick="removeUnscrambleLetter(${idx})" class="w-12 h-12 rounded-xl bg-indigo-600 text-white font-black text-xl shadow-lg flex items-center justify-center animate-pop border border-indigo-400">
+                    ${item.char}
+                </button>
+            `).join('');
+        }
+
+        /* Render Mode 3: Trivia MCQ */
+        function renderTriviaQuestion(q, container) {
+            container.innerHTML = `
+                <div class="space-y-4">
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-widest text-center">Idea & Knowledge Quiz</p>
+                    <h3 class="text-lg font-bold text-slate-800 text-center leading-snug">${q.question}</h3>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                        ${q.options.map((opt, i) => `
+                            <button onclick="selectTriviaOption(${i})" id="opt-${i}" class="trivia-opt text-left p-4 rounded-xl border-2 border-slate-200 bg-white hover:border-blue-500 hover:bg-blue-50/50 transition-all flex items-center gap-3">
+                                <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center border border-slate-200">${String.fromCharCode(65 + i)}</span>
+                                <span class="font-semibold text-slate-700 text-sm">${opt}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            window.selectedTriviaIndex = null;
+        }
+
+        function selectTriviaOption(index) {
+            if (isAnswerChecked) return;
+            window.selectedTriviaIndex = index;
+
+            document.querySelectorAll('.trivia-opt').forEach((btn, i) => {
+                if (i === index) {
+                    btn.className = "trivia-opt text-left p-4 rounded-xl border-2 border-blue-600 bg-blue-50 shadow-md flex items-center gap-3";
+                } else {
+                    btn.className = "trivia-opt text-left p-4 rounded-xl border-2 border-slate-200 bg-white hover:border-blue-500 transition-all opacity-60 flex items-center gap-3";
+                }
+            });
+        }
+
+        /* Timer Handler */
+        function startTimer() {
+            const timerText = document.getElementById('timer-text');
+            timerText.innerText = `${timeLeft}s`;
+            timerText.classList.remove('text-red-600', 'animate-ping');
+
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerText.innerText = `${timeLeft}s`;
+
+                if (timeLeft <= 5) {
+                    timerText.classList.add('text-red-600');
+                }
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    handleTimeOut();
+                }
+            }, 1000);
+        }
+
+        function handleTimeOut() {
+            if (isAnswerChecked) return;
+            showFeedback(false, "Time's up! Speed up next time.");
+            isAnswerChecked = true;
+            document.getElementById('btn-next').querySelector('span').innerText = 'Next Question';
+        }
+
+        function submitOrNext() {
+            if (isAnswerChecked) {
+                // Advance to next question
+                currentIndex++;
+                if (currentIndex < currentQuestions.length) {
+                    loadQuestion();
+                } else {
+                    finishQuiz();
+                }
+                return;
+            }
+
+            // Check Answer Logic
+            clearInterval(timerInterval);
+            const q = currentQuestions[currentIndex];
+            let isCorrect = false;
+            let userAnsText = "";
+            let correctAnsText = "";
+
+            if (currentMode === 'spelling') {
+                const input = document.getElementById('spelling-input');
+                userAnsText = (input ? input.value : "").trim().toUpperCase();
+                correctAnsText = q.word.toUpperCase();
+                isCorrect = (userAnsText === correctAnsText);
+            } else if (currentMode === 'unscramble') {
+                userAnsText = currentUnscrambleSelection.map(i => i.char).join('').toUpperCase();
+                correctAnsText = q.target.toUpperCase();
+                isCorrect = (userAnsText === correctAnsText);
+            } else if (currentMode === 'trivia') {
+                if (window.selectedTriviaIndex === null) {
+                    showToast('Please select an option!', 'fa-exclamation-circle');
+                    startTimer(); // resume timer
+                    return;
+                }
+                userAnsText = q.options[window.selectedTriviaIndex];
+                correctAnsText = q.options[q.correct];
+                isCorrect = (window.selectedTriviaIndex === q.correct);
+            }
+
+            isAnswerChecked = true;
+
+            // Score logic
+            if (isCorrect) {
+                streak++;
+                if (streak > bestStreak) bestStreak = streak;
+                const pointsGained = 10 + (timeLeft * 2) + (streak * 2);
+                score += pointsGained;
+                showFeedback(true, `Correct! +${pointsGained} points.`);
+            } else {
+                streak = 0;
+                showFeedback(false, `Incorrect. Correct answer: ${correctAnsText}`);
+            }
+
+            // Log for summary report
+            userAnswersLog.push({
+                question: q.word || q.target || q.question,
+                userAns: userAnsText || 'No Answer',
+                correctAns: correctAnsText,
+                isCorrect
+            });
+
+            document.getElementById('stat-score').innerText = score;
+            document.getElementById('stat-streak').innerText = streak;
+
+            // Transform button to Next
+            const nextBtn = document.getElementById('btn-next');
+            nextBtn.querySelector('span').innerText = (currentIndex === currentQuestions.length - 1) ? 'Finish Quiz' : 'Next Question';
+        }
+
+        function showFeedback(isCorrect, message) {
+            const banner = document.getElementById('feedback-banner');
+            const icon = document.getElementById('feedback-icon');
+            const title = document.getElementById('feedback-title');
+            const msg = document.getElementById('feedback-message');
+
+            banner.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-800', 'bg-rose-50', 'border-rose-200', 'text-rose-800');
+
+            if (isCorrect) {
+                banner.classList.add('bg-emerald-50', 'border', 'border-emerald-200', 'text-emerald-900');
+                icon.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600"></i>`;
+                title.innerText = "Awesome!";
+                if (soundEnabled) speakWord("Correct!");
+            } else {
+                banner.classList.add('bg-rose-50', 'border', 'border-rose-200', 'text-rose-900');
+                icon.innerHTML = `<i class="fa-solid fa-circle-xmark text-rose-600"></i>`;
+                title.innerText = "Not quite!";
+            }
+
+            msg.innerText = message;
+        }
+
+        function useHint() {
+            const q = currentQuestions[currentIndex];
+            const hintBtn = document.getElementById('btn-hint');
+            hintBtn.disabled = true;
+            document.getElementById('hint-text').innerText = "Hint Used";
+
+            score = Math.max(0, score - 5);
+            document.getElementById('stat-score').innerText = score;
+
+            showToast(`Hint: ${q.hint || q.explanation || "Think carefully!"}`, 'fa-lightbulb');
+        }
+
+        function finishQuiz() {
+            showScreen('screen-results');
+
+            const total = currentQuestions.length;
+            const correctCount = userAnswersLog.filter(x => x.isCorrect).length;
+            const accuracy = Math.round((correctCount / total) * 100);
+
+            document.getElementById('res-score').innerText = score;
+            document.getElementById('res-accuracy').innerText = `${accuracy}%`;
+            document.getElementById('res-streak').innerText = bestStreak;
+
+            // Breakdown list
+            const breakdownContainer = document.getElementById('results-breakdown');
+            breakdownContainer.innerHTML = userAnswersLog.map((log, idx) => `
+                <div class="p-2.5 rounded-xl border ${log.isCorrect ? 'bg-emerald-50/50 border-emerald-100' : 'bg-rose-50/50 border-rose-100'} flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i class="${log.isCorrect ? 'fa-solid fa-check text-emerald-500' : 'fa-solid fa-xmark text-rose-500'}"></i>
+                        <span class="font-bold text-slate-700">${log.question}</span>
+                    </div>
+                    <span class="text-[11px] font-mono ${log.isCorrect ? 'text-emerald-700' : 'text-rose-700'}">
+                        ${log.userAns} ${!log.isCorrect ? `(Correct: ${log.correctAns})` : ''}
+                    </span>
+                </div>
+            `).join('');
+
+            if (accuracy >= 70) {
+                launchConfetti();
+            }
+        }
+
+        /* Toast Helper */
+        function showToast(msg, iconClass = 'fa-info-circle') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').innerText = msg;
+            document.getElementById('toast-icon').className = `fa-solid ${iconClass} text-blue-400`;
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        /* Confetti Animation Engine */
+        function launchConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const particles = Array.from({ length: 60 }).map(() => ({
+                x: Math.random() * canvas.width,
+                y: -20,
+                r: Math.random() * 6 + 4,
+                d: Math.random() * 20,
+                color: ['#2563eb', '#4f46e5', '#10b981', '#f59e0b', '#ec4899'][Math.floor(Math.random() * 5)],
+                tilt: Math.floor(Math.random() * 10) - 10,
+                tiltAngleIncremental: Math.random() * 0.07 + 0.05,
+                tiltAngle: 0
+            }));
+
+            let animationFrame;
+            let counter = 0;
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                particles.forEach((p) => {
+                    p.tiltAngle += p.tiltAngleIncremental;
+                    p.y += (Math.cos(p.d) + 3 + p.r / 2) / 2;
+                    p.x += Math.sin(p.d);
+                    p.tilt = Math.sin(p.tiltAngle) * 15;
+
+                    ctx.beginPath();
+                    ctx.lineWidth = p.r;
+                    ctx.strokeStyle = p.color;
+                    ctx.moveTo(p.x + p.tilt + p.r / 2, p.y);
+                    ctx.lineTo(p.x + p.tilt, p.y + p.tilt + p.r / 2);
+                    ctx.stroke();
+                });
+
+                counter++;
+                if (counter < 180) {
+                    animationFrame = requestAnimationFrame(draw);
+                } else {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    cancelAnimationFrame(animationFrame);
+                }
+            }
+            draw();
+        }
+
+        // Window resize handle for canvas
+        window.addEventListener('resize', () => {
+            const canvas = document.getElementById('confetti-canvas');
+            if (canvas) {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+        });
+    </script>
+</body>
+</html>
